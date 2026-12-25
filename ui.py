@@ -34,14 +34,10 @@ class LinOLS:
         self.window = window
         window.title("LinOLS")
 
-        screen_width = window.winfo_screenwidth()
-        screen_height = window.winfo_screenheight()
-        window.width = 1500
-        window.height = 600
-
-        x = (screen_width / 2) - (window.width / 2)
-        y = (screen_height / 2) - (window.height / 2)
-        window.geometry(f"{window.width}x{window.height}+{int(x)}+{int(y)}")
+        width = min(1400, int(window.winfo_screenwidth() * 0.92))
+        height = min(850, int(window.winfo_screenheight() * 0.8))
+        window.geometry(f"{width}x{height}")
+        window.minsize(min(width, 760), min(height, 420))
 
         self.text_view_ = TextView(self)
         self.mode2d = Mode2D(self)
@@ -59,7 +55,7 @@ class LinOLS:
         self.current_frame = 0
         window.config(bg="#333")
 
-        window.option_add("*Font", "Nimbus_Sans 9")
+        window.option_add("*Font", "TkDefaultFont")
 
         self.notebook = ttk.Notebook(window)
         style = ttk.Style()
@@ -83,7 +79,7 @@ class LinOLS:
             bd=0,
             highlightthickness=0,
             fg="white",
-            font=("Courier", 9),
+            font="TkFixedFont",
         )
         horizontal = Scrollbar(
             text_frame, orient="horizontal", command=self.text_widget.xview
@@ -174,7 +170,7 @@ class LinOLS:
         label_col.grid(row=0, column=0, padx=5, pady=3)
 
         self.entry = CTkEntry(
-            columns_frame, fg_color="#555", text_color="white", width=28
+            columns_frame, fg_color="#555", text_color="white", width=48
         )
         self.entry.grid(row=0, column=1, padx=5, pady=3)
         self.entry.insert(END, str(self.grid.columns))
@@ -207,7 +203,7 @@ class LinOLS:
         label_shift.grid(row=0, column=0, padx=5, pady=3)
 
         self.entry_position = CTkEntry(
-            shift_frame, fg_color="#555", text_color="white", width=28
+            shift_frame, fg_color="#555", text_color="white", width=48
         )
         self.entry_position.grid(row=0, column=1, padx=5, pady=3)
         self.entry_position.insert(0, "00")
@@ -403,7 +399,7 @@ class LinOLS:
         percent_minus.grid(row=0, column=0, padx=5)
 
         self.percentage_entry = CTkEntry(
-            center_frame_2d, width=28, fg_color="#555", text_color="white"
+            center_frame_2d, width=48, fg_color="#555", text_color="white"
         )
         self.percentage_entry.grid(row=0, column=1, padx=5)
         self.percentage_entry.insert(END, "00")
@@ -446,8 +442,65 @@ class LinOLS:
         self.text_widget.bind("<percent>", self.value_dial.value_dialog)
         for key in ("e", "E"):
             self.text_widget.bind(key, self.text_addons.edit_mode)
+        groups = (buttons_frame, center_frame_left, center_frame, edit_buttons)
+        toolbar.update_idletasks()
+        wide = sum(group.winfo_reqwidth() + 12 for group in groups)
+
+        def fit_toolbar(event):
+            columns = 4 if event.width >= wide else 2
+            for i, group in enumerate(groups):
+                group.grid_configure(row=i // columns, column=i % columns)
+
+        tab1.bind("<Configure>", fit_toolbar)
         self.window.protocol("WM_DELETE_WINDOW", self.exit_app)
+        if self.window.tk.call("tk", "windowingsystem") == "aqua":
+            self.window.createcommand("tk::mac::Quit", self.exit_app)
+            self.install_commands(menu_bar, file_menu, options_menu)
         self.refresh()
+
+    def install_commands(self, menu_bar, file_menu, options_menu):
+        edit = Menu(menu_bar, tearoff=False)
+        menu_bar.insert_cascade(1, label="Edit", menu=edit)
+
+        def shortcut(key, command):
+            def invoke(event):
+                command()
+                return "break"
+
+            self.window.bind(f"<Command-{key}>", invoke)
+
+        for menu, label, key, action in (
+            (file_menu, "Open", "o", self.text_view_.open_file),
+            (file_menu, "Save", "s", self.text_view_.save_file),
+            (options_menu, "Find", "f", self.find_dialog.find_dialog),
+        ):
+            menu.entryconfigure(label, accelerator="Command+" + key.upper())
+            shortcut(key, action)
+
+        for label, key, action in (
+            ("Undo", "z", self.utility.undo),
+            ("Redo", "Shift-Z", self.utility.redo),
+            ("Copy", "c", self.utility.copy_values),
+            ("Paste", "v", self.utility.paste_values),
+        ):
+            # Leave native Entry editing shortcuts alone while typing.
+            def invoke(event=None, action=action, label=label):
+                focus = self.window.focus_get()
+                if focus is not None and focus.winfo_class() in ("Entry", "TEntry"):
+                    if event is None:
+                        focus.event_generate(f"<<{label}>>")
+                    return
+                action()
+                return "break"
+
+            edit.add_command(
+                label=label,
+                accelerator="Command+" + key.replace("-", "+").title(),
+                command=invoke,
+            )
+            sequence = f"<Command-{key}>"
+            self.text_widget.bind(sequence, invoke)
+            self.window.bind(sequence, invoke)
 
     def refresh(self, reset=False):
         self.window.title(

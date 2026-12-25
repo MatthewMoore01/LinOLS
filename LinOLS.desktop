@@ -1,8 +1,0 @@
-[Desktop Entry]
-Name=LinOLS
-Exec=/usr/local/bin/LinOLS
-Icon=linols
-Terminal=false
-Type=Application
-Categories=Utility;X-ChipTuning;
-StartupWMClass=Linols

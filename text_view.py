@@ -1,20 +1,18 @@
 from pathlib import Path
-import subprocess
-from tkinter import messagebox, simpledialog
+from tkinter import filedialog, messagebox, simpledialog
 
 from document import BinaryDocument, Grid
 
 
 def choose(filename=None):
-    command = ["zenity", "--file-selection"]
-    if filename:
-        command.extend(["--save", "--filename=" + filename, "--file-filter=*.bin"])
-    result = subprocess.run(command, capture_output=True, text=True)
-    if result.returncode == 1:
-        return None
-    if result.returncode:
-        raise OSError(result.stderr or "File selection failed.")
-    return Path(result.stdout.removesuffix("\n")) if result.stdout.strip() else None
+    types = [("Binary files", "*.bin"), ("All files", "*")]
+    if filename is None:
+        result = filedialog.askopenfilename(filetypes=types)
+    else:
+        result = filedialog.asksaveasfilename(
+            initialfile=filename, defaultextension=".bin", filetypes=types
+        )
+    return Path(result) if result else None
 
 
 class TextView:
@@ -63,10 +61,14 @@ class TextView:
             path = choose("LinOLS_" + "_".join(labels) + ".bin")
             if path is None:
                 return
+            # Aqua confirms the selected path. Only re-confirm a changed destination.
+            selected = path
             if path.suffix.lower() != ".bin":
                 path = Path(str(path) + ".bin")
-            if (path.exists() or path.is_symlink()) and not messagebox.askyesno(
-                "Overwrite", f"Replace {path}?"
+            if (
+                path != selected
+                and (path.exists() or path.is_symlink())
+                and not messagebox.askyesno("Overwrite", f"Replace {path}?")
             ):
                 return
             ui.doc.save(path)

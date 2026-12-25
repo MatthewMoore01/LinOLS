@@ -1,23 +1,20 @@
-# LinOLS
+# LinOLS for Apple Silicon
 
-LinOLS is a Linux desktop editor for binary ECU data. It displays unsigned 16-bit words in a text grid and a linked Matplotlib plot. It does not calculate ECU checksums or flash devices. Keep a backup and verify edited files independently.
+LinOLS is a source-only macOS desktop editor for binary ECU data. It displays unsigned 16-bit words in a text grid and a linked Matplotlib plot. It does not calculate ECU checksums or flash devices. Keep a backup and verify exports independently.
 
-**Use a tested CI artifact or run from source.** The historical [executable/LinOLS](executable/LinOLS) is a legacy, unverified build. Its last tracked change was in `d22404f305660a6adef14e21a5834b5e4567205f`. Its actual source revision is unknown. Its SHA-256 is `568476a78d5acadafa9dc9f5e72a47e27f61b89c7e038a3b789473d3cb37880b`.
+## Run from Python source
 
-## Run from source
+Use an Apple Silicon Mac with an interactive desktop. Install the Python 3.12 macOS universal2 installer from [python.org](https://www.python.org/downloads/macos/), which includes Tk. Open a native Terminal session in the repository directory. The application requires the arm64 interpreter and will reject Rosetta or Intel Python.
 
-CI targets Ubuntu 24.04 x86-64 with Python 3.12. From the repository root on Ubuntu, install the system packages and create a virtual environment.
-
-```bash
-sudo apt-get update
-sudo apt-get install python3.12-venv python3-tk zenity
+```sh
 python3.12 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements-linux.txt
+python -c 'import platform, tkinter; print(platform.machine(), tkinter.TkVersion)'
+python -m pip install -r requirements-macos.txt
 python main.py
 ```
 
-The pinned environment includes test and build tools. For a runtime-only install, use `python -m pip install .` in the virtual environment and start with `python -m main`. Tk and Zenity are system dependencies in both cases.
+The check should print `arm64` and a Tk version. If it prints `x86_64`, turn off “Open using Rosetta” for Terminal and create a fresh virtual environment using native Python. If Tk is missing, use the python.org installer. Subsequent launches need only `source .venv/bin/activate` and `python main.py`.
 
 ## Editing
 
@@ -29,41 +26,20 @@ The pinned environment includes test and build tools. For a runtime-only install
 - **Find** searches the current values. **Text to 2D** brings a selection into the plot. Click the plot to select a word in Text. Single arrows move by a page, double arrows by 200 words. Enter a percentage and press **%** or adjust it with **−** and **+**. **Update** redraws from memory.
 - **File → Save** suggests a filename using manufacturer, model and modification. Only the binary words are written. Saving confirms replacement of the final path and uses a temporary file in the destination directory. Opening another file or closing the window prompts if there are unsaved edits.
 
-## Architecture and tests
+## Mac shortcuts
 
-[document.py](document.py) owns the original and edited words, saved bytes and undo/redo byte patches. It also provides conversion, comparison and display-coordinate functions without GUI dependencies. The Tk window dispatches edits and refreshes the grid, differences and plot from the same model. [REPORT.md](REPORT.md) records the original review and regression coverage.
+| Action | Shortcut |
+|---|---|
+| Open / Save to a chosen destination | ⌘O / ⌘S |
+| Copy / Paste | ⌘C / ⌘V |
+| Undo / Redo | ⌘Z / ⇧⌘Z |
+| Find | ⌘F |
+| Quit with unsaved-change check | ⌘Q |
 
-With the pinned environment active, install Linux test tools and run the following checks.
+## Architecture and testing
 
-```bash
-sudo apt-get install xvfb xauth desktop-file-utils libglib2.0-bin binutils
-python -m pytest -q tests/test_document.py
-xvfb-run -a python -m pytest -q tests/test_gui.py
-desktop-file-validate LinOLS.desktop
-bash scripts/build.sh
-xvfb-run -a python scripts/smoke_launcher.py
-```
+[document.py](document.py) owns original and edited words, saved bytes, undo/redo patches and display-coordinate conversion. The Tk interface refreshes the grid, differences and plot from the same model. [REPORT.md](REPORT.md) is a historical review of the previous Linux version.
 
-The widget tests use temporary binary fixtures and substitute dialog responses. The launcher test stages the built executable, icon and desktop entry in a private directory, launches via GIO and closes the window over X11. Run it on a fresh Xvfb display.
+Run `python -m pytest -v` from the active environment in a graphical session. [Apple Silicon CI](.github/workflows/macos.yml) checks arm64 Python and Aqua Tk, then exercises the source entry point, widgets and document logic. Dialog responses are simulated in automated tests.
 
-## Linux artifacts and installation
-
-[GitHub Actions](.github/workflows/linux.yml) runs on pushes, pull requests and manual dispatches. After tests pass it builds the PyInstaller executable, checks the staged launcher and uploads an archive named for the checked-out revision. It does not publish releases. Download the artifact for the desired run, unzip it and extract the tar archive.
-
-```bash
-tar -xzf LinOLS-linux-x86_64.tar.gz
-cat LinOLS.json
-sha256sum LinOLS
-```
-
-Compare the digest with `sha256` and the desired Git commit with `revision` in the manifest. CI requires `dirty` to be false. A local build under `dist/` with `dirty: true` contains uncommitted changes and cannot be identified by the commit alone. The manifest records platform, Python and installed package versions. Use a fresh pinned environment for release builds.
-
-To install from the extracted archive on Linux with Zenity installed, run the following commands. They replace any existing installation at these paths.
-
-```bash
-sudo install -Dm755 LinOLS /usr/local/bin/LinOLS
-sudo install -Dm644 LinOLS.json /usr/local/share/linols/LinOLS.json
-sudo install -Dm644 icon.png /usr/local/share/icons/hicolor/512x512/apps/linols.png
-sudo install -Dm644 LinOLS.desktop /usr/local/share/applications/LinOLS.desktop
-gio launch /usr/local/share/applications/LinOLS.desktop
-```
+For a manual check, open a disposable binary, edit a word, switch byte order, undo and redo. Cancel Save, then save to a new file and verify the changed offsets. Check that canceling ⌘Q retains an unsaved edit and that shrinking the window keeps the toolbar accessible.

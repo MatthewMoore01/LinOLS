@@ -1,4 +1,4 @@
-import os
+import sys
 from types import SimpleNamespace
 from tkinter import Tk, messagebox, simpledialog
 
@@ -8,8 +8,6 @@ import text_view
 from document import Grid, encode
 from ui import LinOLS
 from value_dialog import calculate
-
-pytestmark = pytest.mark.skipif(not os.environ.get("DISPLAY"), reason="Run under Xvfb")
 
 
 @pytest.fixture
@@ -177,3 +175,39 @@ def test_bulk_and_byte_order(ui, tmp_path, monkeypatch):
     assert ui.doc.data == data
     ui.mode2d.percentage(1)
     assert ui.current_frame == 0
+
+
+def test_native_dialog_paths(monkeypatch, tmp_path):
+    path = tmp_path / "échantillon 1.bin"
+    monkeypatch.setattr(text_view.filedialog, "askopenfilename", lambda **kw: "")
+    assert text_view.choose() is None
+    monkeypatch.setattr(text_view.filedialog, "asksaveasfilename", lambda **kw: "")
+    assert text_view.choose("example.bin") is None
+    monkeypatch.setattr(text_view.filedialog, "askopenfilename", lambda **kw: str(path))
+    assert text_view.choose() == path
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="Aqua only")
+def test_mac_quit(ui, monkeypatch):
+    ui.doc = text_view.BinaryDocument(bytes(2))
+    ui.doc.edit(0, [2])
+    monkeypatch.setattr(messagebox, "askyesno", lambda *args: False)
+    ui.window.tk.call("tk::mac::Quit")
+    assert ui.window.winfo_exists()
+    assert ui.window.bind("<Command-o>")
+    assert ui.text_widget.bind("<Command-c>")
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="Apple Silicon only")
+def test_source_entrypoint(monkeypatch):
+    import main
+    from tkinter import Tk
+
+    loop = Tk.mainloop
+
+    def run(root):
+        root.after(300, root.destroy)
+        loop(root)
+
+    monkeypatch.setattr(Tk, "mainloop", run)
+    main.main()

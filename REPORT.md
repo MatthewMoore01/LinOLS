@@ -139,4 +139,4 @@ The preceding findings describe revision `2bc16a7`. The working tree now include
 | Zero columns | Validate the proposed grid before applying it | [Invalid layout](tests/test_document.py) |
 | Navigation beyond the document | Bound plot offsets and map selections by absolute word index | [Views and short-file navigation](tests/test_gui.py) |
 
-The [Linux workflow](.github/workflows/linux.yml) adds pinned dependencies, tests and a [desktop launch check](scripts/smoke_launcher.py). See [README.md](README.md) for artifact verification. Large-file performance and ECU-specific validation remain outside these checks.
+The Linux build and launcher workflow described in this historical review was retired with the Apple Silicon source port. See [README.md](README.md) for current setup and testing.
