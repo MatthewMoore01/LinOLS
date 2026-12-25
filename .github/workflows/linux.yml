@@ -1,0 +1,37 @@
+name: Linux tests and build
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements-linux.txt
+      - name: Install desktop and build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-tk zenity xvfb xauth desktop-file-utils libglib2.0-bin binutils
+          python -m pip install -r requirements-linux.txt
+          python -m pip check
+      - name: Test document and GUI
+        run: |
+          python -m pytest -q tests/test_document.py
+          xvfb-run -a python -m pytest -q tests/test_gui.py
+          desktop-file-validate LinOLS.desktop
+      - name: Build and launch staged desktop entry
+        run: |
+          bash scripts/build.sh
+          xvfb-run -a python scripts/smoke_launcher.py
+          tar -czf dist/LinOLS-linux-x86_64.tar.gz LinOLS.desktop icon.png LICENSE README.md -C dist LinOLS LinOLS.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LinOLS-linux-x86_64-${{ github.sha }}
+          path: dist/LinOLS-linux-x86_64.tar.gz
+          if-no-files-found: error

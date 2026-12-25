@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "linols"
+version = "0.0.0"
+requires-python = ">=3.12"
+dependencies = ["customtkinter>=5.2", "matplotlib>=3.9"]
+
+[project.optional-dependencies]
+test = ["pytest>=8", "python-xlib>=0.33"]
+build = ["pyinstaller>=6.11"]
+
+[tool.setuptools]
+py-modules = ["main", "ui", "document", "Utilities", "File_Import", "Module_2D",
+              "text_view", "text_addons", "difference_dialog", "value_dialog", "find_dialog"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
