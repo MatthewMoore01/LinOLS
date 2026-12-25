@@ -1,101 +1,36 @@
-from tkinter import *
+import tkinter as tk
+from tkinter import messagebox
+from document import word
+
 
 class Find_Dialog:
     def __init__(self, ui):
         self.ui = ui
 
     def find_dialog(self):
-        dialog_find = Toplevel(bg="#333")
-        screen_width = self.ui.window.winfo_screenwidth()
-        screen_height = self.ui.window.winfo_screenheight()
-        width = 200
-        height = 100
-        x = (screen_width / 2) - (width / 2)
-        y = (screen_height / 2) - (height / 2)
-        dialog_find.geometry(f"{width}x{height}+{int(x)}+{int(y)}")
-        dialog_find.title("Find")
-        label = Label(dialog_find, text="Enter the value:", bg="#333", fg="white")
-        label.pack(pady=5)
-        self.find_entry = Entry(dialog_find, bg="#333", fg="white", highlightthickness=0)
-        self.find_entry.pack(pady=5)
-        button_find = Button(dialog_find, text="Find", command=self.find, bg="#444", fg="white", highlightthickness=0)
-        button_find.pack(side=RIGHT, pady=5, padx=5)
-        button_previous = Button(dialog_find, text="Previous", command=self.find_previous, bg="#444", fg="white", highlightthickness=0)
-        button_previous.pack(side=LEFT, pady=5, padx=5)
-        button_next = Button(dialog_find, text="Next", command=self.find_next, bg="#444", fg="white", highlightthickness=0)
-        button_next.pack(side=LEFT, pady=5)
+        window = tk.Toplevel(self.ui.window)
+        window.title("Find")
+        entry = tk.Entry(window)
+        entry.grid(row=0, columnspan=3)
+        entry.focus_set()
+        for i, (name, step) in enumerate([("Previous", -1), ("Find", 0), ("Next", 1)]):
+            tk.Button(
+                window, text=name, command=lambda s=step: self.find(entry.get(), s)
+            ).grid(row=1, column=i)
 
-    def find(self):
-        self.ui.found_values_counter = 0
-        row = 1
-        col = 0
-        counter = 1
-        from File_Import import FileImport
-        self.file_import = FileImport(self)
-        self.file_import.temp_safe(self.ui)
-
+    def find(self, query, step=0):
         try:
-            value = int(self.find_entry.get())
-        except ValueError:
+            wanted = word(query)
+        except ValueError as error:
+            messagebox.showerror("Find", str(error))
             return
-
-        self.ui.text_widget.tag_remove("highlight", "1.0", "end")
-        self.ui.text_widget.tag_configure("highlight", background="gold2")
-
-        self.ui.found_values.clear()
-
-        self.ui.current_values = self.ui.text_widget.get(1.0, END).split()
-        new_values = self.ui.current_values[self.ui.shift_count:]
-        int_values = [int(x) for x in new_values]
-        self.ui.current_values = int_values
-        self.ui.new_values = self.ui.current_values
-
-        for i in range(len(self.ui.new_values)):
-            if counter > self.ui.columns:
-                row += 1
-                counter = 1
-                col = 1
-            else:
-                col += 1
-            if value == self.ui.new_values[i]:
-                start = f"{row}.{(col - 1) * 6}"
-                end = f"{row}.{(col - 1) * 6 + 5}"
-                self.ui.found_values.append((start, end))
-            counter += 1
-        if self.ui.found_values:
-            self.ui.text_widget.tag_add("highlight", self.ui.found_values[0][0], self.ui.found_values[0][1])
-            self.ui.text_widget.see(self.ui.found_values[0][0])
-            self.sync_text_to_2d()
-
-    def find_next(self):
-        if self.ui.found_values_counter < len(self.ui.found_values) - 1:
-            self.ui.found_values_counter += 1
-            self.ui.text_widget.tag_remove("highlight", "1.0", "end")
-            self.ui.text_widget.tag_configure("highlight", background="gold2")
-            if self.ui.found_values:
-                self.ui.text_widget.tag_add("highlight", self.ui.found_values[self.ui.found_values_counter][0], self.ui.found_values[self.ui.found_values_counter][1])
-                self.ui.text_widget.see(self.ui.found_values[self.ui.found_values_counter][0])
-                self.sync_text_to_2d()
-
-    def find_previous(self):
-        if self.ui.found_values_counter > 0:
-            self.ui.found_values_counter -= 1
-            self.ui.text_widget.tag_remove("highlight", "1.0", "end")
-            self.ui.text_widget.tag_configure("highlight", background="gold2")
-            if self.ui.found_values:
-                self.ui.text_widget.tag_add("highlight", self.ui.found_values[self.ui.found_values_counter][0], self.ui.found_values[self.ui.found_values_counter][1])
-                self.ui.text_widget.see(self.ui.found_values[self.ui.found_values_counter][0])
-                self.sync_text_to_2d()
-
-    def sync_text_to_2d(self):
-        if self.ui.found_values:
-            row_index = int(self.ui.found_values[self.ui.found_values_counter][0].split('.')[0]) - 1
-            col_index = int(self.ui.found_values[self.ui.found_values_counter][0].split('.')[1]) // 6
-
-            start_index = row_index * self.ui.columns + col_index
-
-            self.ui.current_frame = start_index
-            from Module_2D import Mode2D
-            self.mode2d = Mode2D(self)
-            self.mode2d.draw_canvas(self.ui)
-            self.mode2d.highlight_text(self.ui.x)
+        ui = self.ui
+        indices = range(len(ui.doc.words))
+        if step and ui.selection:
+            current = ui.selection[0]
+            indices = indices[current + 1 :] if step > 0 else range(current - 1, -1, -1)
+        for index in indices:
+            if ui.doc.words[index] == wanted:
+                ui.jump(index)
+                return
+        messagebox.showinfo("Find", "No further matches.")

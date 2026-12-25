@@ -1,160 +1,45 @@
-# LinOLS
-LinOLS is a free, open-source chiptuning software, similar to WinOLS.
+# LinOLS for Apple Silicon
 
-# LinOLS - Chiptuning Software
+LinOLS is a source-only macOS desktop editor for binary ECU data. It displays unsigned 16-bit words in a text grid and a linked Matplotlib plot. It does not calculate ECU checksums or flash devices. Keep a backup and verify exports independently.
 
-LinOLS is a free, open-source chiptuning software. It allows for advanced ECU mapping and remapping for tuning and optimization, similar to WinOLS. LinOLS is built with Python and provides a graphical user interface for easier interaction and visualization of data.
+## Run from Python source
 
-## Features
+Use an Apple Silicon Mac with an interactive desktop. Install the Python 3.12 macOS universal2 installer from [python.org](https://www.python.org/downloads/macos/), which includes Tk. Open a native Terminal session in the repository directory. The application requires the arm64 interpreter and will reject Rosetta or Intel Python.
 
-- Advanced ECU mapping and remapping
-- Plotting and data visualization with `matplotlib`.
-- Customizable to suit various ECU tuning needs.
-
-## How to run LinOLS easily
-You can download an `executable` which is located under `executable` map in this repository.
-
-And then you just run it with `./LinOLS`.
-
-Important: If you install the executable only thing you need to download is `zenity`, if you don't have it already.
-
-## Prerequisites
-
-### System Requirements
-
-- **Operating System**: Linux-based (Ubuntu, Arch, or other distributions).
-- **Python 3**: Ensure Python 3.x is installed.
-  - Check if Python is installed: `python3 --version`
-  - If not installed, you can install it using your system package manager.
-
-### Required Dependencies
-
-#### Python Dependencies
-
-- **matplotlib**: A plotting library for Python used for graphical representation.
-  
-  To install `matplotlib`, use `pip`:
-  ```bash
-  pip install matplotlib
-
-- **customtkinter**: A GUI library for Python used for making GUI applications.
-  
-  To install `customtkinter`, use `pip`:
-  ```bash
-  pip install customtkinter
-
-- **tkinter**: A GUI library for Python used for making GUI applications.
-
-  To install `tkinter`, use your distro's `package manager`:
-  
-  Arch based distros:
-  ```bash
-  sudo pacman -S tk
-  ```
-  Ubuntu/Debian based distros:
-  ```bash
-  sudo apt install python3-tk
-  ```
-  Fedora based distros:
-  ```bash
-  sudo dnf install python3-tkinter
-  ```
-#### Other Dependencies
-
-- **zenity**: A package for Gnu/Linux distros used for making things like file dialogs.
-
-  To install `zenity`, use your distro's `package manager`:
-  
-  Arch based distros:
-  ```bash
-  sudo pacman -S zenity
-  ```
-  Ubuntu/Debian based distros:
-  ```bash
-  sudo apt install zenity
-  ```
-  Fedora based distros:
-  ```bash
-  sudo dnf install zenity
-  ```
-## How to run LinOLS
-  When you installed all dependencies and they are working as intended you can run LinOLS using the following command:
-  ```bash
-  python3 main.py
+```sh
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -c 'import platform, tkinter; print(platform.machine(), tkinter.TkVersion)'
+python -m pip install -r requirements-macos.txt
+python main.py
 ```
-## How to make an executable
-  To make an Executable you have to use `pyinstaller` a Python library to make executables.
-  You can install `pyinstaller` using `pip`:
-  ```bash
-  pip install pyinstaller
-  ```
-  Once you have pyinstaller installed you can run this command in the `"LinOLS directory"`:
-  ```bash
-  pyinstaller --onefile --windowed --hidden-import='PIL._tkinter_finder' main.py
-  ```
-## Desktop Shortcut
-  If you want you can use a provided template desktop shortcut named: `LinOLS.desktop`.
-  
-  You can also find an icon named: `icon.png`.
 
-  Only thing you need to edit is `Exec` and `Icon`.
+The check should print `arm64` and a Tk version. If it prints `x86_64`, turn off “Open using Rosetta” for Terminal and create a fresh virtual environment using native Python. If Tk is missing, use the python.org installer. Subsequent launches need only `source .venv/bin/activate` and `python main.py`.
 
-## Instructions
-  ### Text Tab
-  You can select multiple numbers with holding the `left click` and then draging with your mouse. You can only drag from up to down.
+## Editing
 
-  `16-bit Lo-Hi and 16-Bit Hi-Lo` are for chaning the byte order and changing the mode will ERASE any changes done.
+- **File → Open** reads an even number of bytes. Choose Lo-Hi for little endian or Hi-Lo for big endian. Switching order reinterprets the current bytes and keeps undo history. The default is little endian.
+- **Text** shows five decimal digits per word. Set 1–60 columns and a shift smaller than the column count. Blank leading cells affect only the display. Reduce the shift before reducing the column count if needed.
+- Click a word or drag across a range. Press **E** for a single inline edit, Enter to commit or Escape to cancel. Press **%** or choose **Options → Value Changer** to assign, add or adjust by a percentage. Percentage results round to the nearest integer. Results must fit 0–65535.
+- **Copy** formats selected words for a spreadsheet. Select the first destination word before **Paste**. Pasted whitespace-separated integers must fit the document. Undo and Redo apply to entire edits, including bulk changes and imports.
+- **Options → Import** replaces the working values with an equal-length binary. **Difference** lists every changed word against the initially opened data, including after Save. Double-click a row to jump to its zero-based word index. Red text marks increases and blue marks decreases.
+- **Find** searches the current values. **Text to 2D** brings a selection into the plot. Click the plot to select a word in Text. Single arrows move by a page, double arrows by 200 words. Enter a percentage and press **%** or adjust it with **−** and **+**. **Update** redraws from memory.
+- **File → Save** suggests a filename using manufacturer, model and modification. Only the binary words are written. Saving confirms replacement of the final path and uses a temporary file in the destination directory. Opening another file or closing the window prompts if there are unsaved edits.
 
-  `Selected: #` button is for showing you how many numbers do you have selected currently
+## Mac shortcuts
 
-  `Columns box` is used for changing the number of columns.
+| Action | Shortcut |
+|---|---|
+| Open / Save to a chosen destination | ⌘O / ⌘S |
+| Copy / Paste | ⌘C / ⌘V |
+| Undo / Redo | ⌘Z / ⇧⌘Z |
+| Find | ⌘F |
+| Quit with unsaved-change check | ⌘Q |
 
-  `Shift box` is used for changing the shift value which basicly moves every value for x times to the right.
+## Architecture and testing
 
-  `Text to 2D` is used to show where the selected value or values are in 2d mode.
+[document.py](document.py) owns original and edited words, saved bytes, undo/redo patches and display-coordinate conversion. The Tk interface refreshes the grid, differences and plot from the same model. [REPORT.md](REPORT.md) is a historical review of the previous Linux version.
 
-  `Copy` is used for copying values into Excel or LibreCalc
+Run `python -m pytest -v` from the active environment in a graphical session. [Apple Silicon CI](.github/workflows/macos.yml) checks arm64 Python and Aqua Tk, then exercises the source entry point, widgets and document logic. Dialog responses are simulated in automated tests.
 
-  `Paste` is used for pasting values from Excel or LibreCalc into your file.
-
-  `Undo` for undoing any changes.
-
-  `Redo` for redoing any changes.
-
-  ### 2D Tab
-  You can select a number on 2d canva and you will automaticly show you that number in text mode.
-  
-  `<` move one frame to the left.
-  
-  `>` move frame to the right.
-  
-  `<<` move a little bit to the left. 
-
-  `>>` move a little bit to the left. 
-  
-  `Update` this will update 2d mode with the latest data from text mode.
-
-  `Value: #` this will show you what value you have selected in 2d mode.
-
-  `%` update location of the 2d mode to the one that is enetered in entry box.
-
-  `-` and `+` increase or decrease the value by one.
-
-  ### File Menu
-  `Open` - Open a new file.
-  
-  `Save` - Save everything into a new file.
-
-  ### Options Menu
-  `Find` can be used to find certain number in your file.
-
-  `Import` is used to import already made file with the current one.
-
-  `Difference` is used to show you diffrences done in your file.
-
-  `Value Changes` is used to change multiple numbers at once.
-  
-  ### Shortcuts
-  Edit mode - E
-  
-  Value Dialog - Shift + 5 (Can be accessible via Options menu)
+For a manual check, open a disposable binary, edit a word, switch byte order, undo and redo. Cancel Save, then save to a new file and verify the changed offsets. Check that canceling ⌘Q retains an unsaved edit and that shrinking the window keeps the toolbar accessible.

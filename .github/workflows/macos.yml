@@ -1,0 +1,33 @@
+name: Apple Silicon source tests
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: arm64
+          cache: pip
+          cache-dependency-path: requirements-macos.txt
+      - name: Check native Python and Aqua Tk
+        run: |
+          python - <<'PY'
+          import platform, tkinter
+          assert platform.machine() == "arm64"
+          root = tkinter.Tk()
+          assert root.tk.call("tk", "windowingsystem") == "aqua"
+          print(platform.platform(), root.tk.call("info", "patchlevel"))
+          root.destroy()
+          PY
+      - name: Install pinned dependencies
+        run: |
+          python -m pip install -r requirements-macos.txt
+          python -m pip check
+      - name: Test source, document and GUI
+        run: python -m pytest -v
